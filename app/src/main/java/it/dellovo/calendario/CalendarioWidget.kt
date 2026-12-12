@@ -31,7 +31,16 @@ class CalendarioWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, CalendarioWidget::class.java))
             if (ids.isEmpty()) return
-            for (id in ids) mgr.updateAppWidget(id, costruisci(ctx, id))
+            for (id in ids) {
+                val v = try { costruisci(ctx, id) } catch (e: Exception) {
+                    RemoteViews(ctx.packageName, R.layout.widget).apply {
+                        setTextViewText(R.id.titolo, "Errore")
+                        setTextViewText(R.id.vuoto, e.toString())
+                        setViewVisibility(R.id.lista, View.GONE)
+                    }
+                }
+                mgr.updateAppWidget(id, v)
+            }
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.lista)
             AggiornaJob.programma(ctx)
             programmaMezzanotte(ctx)
@@ -90,7 +99,8 @@ class CalendarioWidget : AppWidgetProvider() {
                 legenda.all { it.id in spenti } -> "Tutti i calendari sono spenti"
                 else -> "Nessun evento nei prossimi ${prefs.giorni} giorni"
             })
-            val apriEvento = Intent(Intent.ACTION_VIEW)
+            // Android 14 vieta i PendingIntent modificabili "impliciti": passa da una nostra activity
+            val apriEvento = Intent(ctx, ApriEvento::class.java)
             v.setPendingIntentTemplate(R.id.lista,
                 PendingIntent.getActivity(ctx, 3, apriEvento, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             return v
