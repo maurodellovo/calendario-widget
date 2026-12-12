@@ -1,0 +1,133 @@
+package it.dellovo.calendario
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.CalendarContract
+import android.view.View
+import android.widget.RemoteViews
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+class CalendarioWidget : AppWidgetProvider() {
+
+    companion object {
+        const val AZIONE_INVERTI = "it.dellovo.calendario.INVERTI"
+        const val AZIONE_AGGIORNA = "it.dellovo.calendario.AGGIORNA"
+        const val EXTRA_CAL = "cal"
+
+        private val CHIP = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
+        private val PALLINO = intArrayOf(R.id.pallino0, R.id.pallino1, R.id.pallino2, R.id.pallino3, R.id.pallino4, R.id.pallino5)
+        private val NOME = intArrayOf(R.id.nome0, R.id.nome1, R.id.nome2, R.id.nome3, R.id.nome4, R.id.nome5)
+
+        /** Ridisegna tutti i widget: legenda subito, elenco eventi ricaricato. */
+        fun aggiornaTutti(ctx: Context) {
+            val mgr = AppWidgetManager.getInstance(ctx)
+            val ids = mgr.getAppWidgetIds(ComponentName(ctx, CalendarioWidget::class.java))
+            if (ids.isEmpty()) return
+            for (id in ids) mgr.updateAppWidget(id, costruisci(ctx, id))
+            mgr.notifyAppWidgetViewDataChanged(ids, R.id.lista)
+            AggiornaJob.programma(ctx)
+            programmaMezzanotte(ctx)
+        }
+
+        private fun costruisci(ctx: Context, widgetId: Int): RemoteViews {
+            val v = RemoteViews(ctx.packageName, R.layout.widget)
+            val prefs = Prefs(ctx)
+
+            // Intestazione: data di oggi, tocco = apre il calendario
+            val oggi = SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN).format(System.currentTimeMillis())
+                .replaceFirstChar { it.uppercase() }
+            v.setTextViewText(R.id.titolo, oggi)
+            val apriCal = Intent(Intent.ACTION_VIEW).setData(
+                CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
+                    .appendPath(System.currentTimeMillis().toString()).build()
+            )
+            v.setOnClickPendingIntent(R.id.titolo,
+                PendingIntent.getActivity(ctx, 1, apriCal, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            v.setOnClickPendingIntent(R.id.impostazioni,
+                PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+
+            // Legenda
+            val legenda = Dati.legenda(ctx)
+            val spenti = prefs.spenti
+            for (i in CHIP.indices) {
+                val cal = legenda.getOrNull(i)
+                if (cal == null) { v.setViewVisibility(CHIP[i], View.GONE); continue }
+                val acceso = cal.id !in spenti
+                v.setViewVisibility(CHIP[i], View.VISIBLE)
+                v.setImageViewResource(PALLINO[i], if (acceso) R.drawable.pallino_pieno else R.drawable.pallino_vuoto)
+                v.setInt(PALLINO[i], "setColorFilter", cal.colore)
+                v.setTextViewText(NOME[i], prefs.etichetta(cal))
+                v.setTextColor(NOME[i], if (acceso) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
+                val inverti = Intent(ctx, CalendarioWidget::class.java)
+                    .setAction(AZIONE_INVERTI)
+                    .putExtra(EXTRA_CAL, cal.id)
+                    .setData(Uri.parse("cal://${cal.id}"))   // rende unico il PendingIntent
+                v.setOnClickPendingIntent(CHIP[i],
+                    PendingIntent.getBroadcast(ctx, cal.id.toInt(), inverti,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            }
+            v.setViewVisibility(R.id.legenda, if (legenda.isEmpty()) View.GONE else View.VISIBLE)
+
+            // Elenco eventi
+            val servizio = Intent(ctx, EventiService::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+            servizio.data = Uri.parse(servizio.toUri(Intent.URI_INTENT_SCHEME))
+            @Suppress("DEPRECATION")
+            v.setRemoteAdapter(R.id.lista, servizio)
+            v.setEmptyView(R.id.lista, R.id.vuoto)
+            v.setTextViewText(R.id.vuoto, when {
+                !Dati.permesso(ctx) -> "Tocca ⚙ per dare il permesso di leggere il calendario"
+                legenda.isEmpty() -> "Tocca ⚙ per scegliere i calendari"
+                legenda.all { it.id in spenti } -> "Tutti i calendari sono spenti"
+                else -> "Nessun evento nei prossimi ${prefs.giorni} giorni"
+            })
+            val apriEvento = Intent(Intent.ACTION_VIEW)
+            v.setPendingIntentTemplate(R.id.lista,
+                PendingIntent.getActivity(ctx, 3, apriEvento, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            return v
+        }
+
+        /** Un aggiornamento poco dopo mezzanotte, perché "oggi" cambi giorno. */
+        private fun programmaMezzanotte(ctx: Context) {
+            val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+            val domani = Calendar.getInstance().apply {
+                timeInMillis = Dati.mezzanotte(System.currentTimeMillis())
+                add(Calendar.DAY_OF_YEAR, 1); add(Calendar.MINUTE, 1)
+            }.timeInMillis
+            val pi = PendingIntent.getBroadcast(ctx, 9,
+                Intent(ctx, CalendarioWidget::class.java).setAction(AZIONE_AGGIORNA),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            am.set(AlarmManager.RTC, domani, pi)
+        }
+    }
+
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = aggiornaTutti(ctx)
+
+    override fun onEnabled(ctx: Context) = aggiornaTutti(ctx)
+
+    override fun onDisabled(ctx: Context) = AggiornaJob.annulla(ctx)
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        when (intent.action) {
+            AZIONE_INVERTI -> {
+                val id = intent.getLongExtra(EXTRA_CAL, -1)
+                if (id >= 0) Prefs(ctx).inverti(id)
+                aggiornaTutti(ctx)
+            }
+            AZIONE_AGGIORNA,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED -> aggiornaTutti(ctx)
+            else -> super.onReceive(ctx, intent)
+        }
+    }
+}

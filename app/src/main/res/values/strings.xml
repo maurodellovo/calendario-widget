@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Calendario legenda</string>
+    <string name="widget_name">Calendario con legenda</string>
+    <string name="widget_desc">Agenda con legenda: tocca un calendario per spegnerlo o riaccenderlo</string>
+</resources>

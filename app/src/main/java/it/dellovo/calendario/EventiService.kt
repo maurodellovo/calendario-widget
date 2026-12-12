@@ -1,0 +1,76 @@
+package it.dellovo.calendario
+
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import android.view.View
+import android.widget.RemoteViews
+import android.widget.RemoteViewsService
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+class EventiService : RemoteViewsService() {
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Fabbrica(applicationContext)
+}
+
+private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteViewsFactory {
+    private var eventi: List<Evento> = emptyList()
+    private val ora = SimpleDateFormat("HH:mm", Locale.ITALIAN)
+    private val giorno = SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN)
+
+    override fun onCreate() {}
+    override fun onDataSetChanged() {
+        eventi = try { Dati.eventi(ctx) } catch (e: Exception) { emptyList() }
+    }
+    override fun onDestroy() {}
+    override fun getCount() = eventi.size
+    override fun getLoadingView(): RemoteViews? = null
+    override fun getViewTypeCount() = 1
+    override fun getItemId(position: Int) = position.toLong()
+    override fun hasStableIds() = false
+
+    override fun getViewAt(position: Int): RemoteViews {
+        val v = RemoteViews(ctx.packageName, R.layout.widget_evento)
+        val e = eventi.getOrNull(position) ?: return v
+
+        // Intestazione del giorno sul primo evento di ogni giornata
+        val nuovoGiorno = position == 0 || eventi[position - 1].giorno != e.giorno
+        if (nuovoGiorno) {
+            v.setViewVisibility(R.id.giorno, View.VISIBLE)
+            v.setTextViewText(R.id.giorno, nomeGiorno(e.giorno))
+        } else {
+            v.setViewVisibility(R.id.giorno, View.GONE)
+        }
+
+        v.setInt(R.id.barra, "setColorFilter", e.colore)
+        v.setTextViewText(R.id.ora, orario(e))
+        v.setTextViewText(R.id.testo, e.titolo)
+
+        val apri = Intent()
+            .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.inizio)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.fine)
+        v.setOnClickFillInIntent(R.id.riga, apri)
+        return v
+    }
+
+    private fun orario(e: Evento): String {
+        if (e.tuttoIlGiorno) return "Tutto il g."
+        // evento iniziato in un giorno precedente: mostra la fine
+        if (Dati.mezzanotte(e.inizio) < e.giorno) return "→ " + ora.format(e.fine)
+        return ora.format(e.inizio)
+    }
+
+    private fun nomeGiorno(t: Long): String {
+        val oggi = Dati.mezzanotte(System.currentTimeMillis())
+        val domani = Calendar.getInstance().apply { timeInMillis = oggi; add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+        val testo = giorno.format(t)
+        return when (t) {
+            oggi -> "Oggi · $testo"
+            domani -> "Domani · $testo"
+            else -> testo.replaceFirstChar { it.uppercase() }
+        }
+    }
+}

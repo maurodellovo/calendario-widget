@@ -1,0 +1,47 @@
+name: Compila APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Compila
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Pubblica come "ultima versione"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk CalendarioLegenda.apk
+          gh release delete ultima --yes --cleanup-tag || true
+          gh release create ultima CalendarioLegenda.apk \
+            --title "Calendario legenda – build ${{ github.run_number }}" \
+            --notes "Scarica CalendarioLegenda.apk dal telefono e aprilo per installare o aggiornare l'app."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CalendarioLegenda-apk
+          path: CalendarioLegenda.apk
+          retention-days: 14
