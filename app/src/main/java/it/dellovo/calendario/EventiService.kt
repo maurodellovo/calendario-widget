@@ -56,11 +56,11 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
         return v
     }
 
-    private fun orario(e: Evento): String {
-        if (e.tuttoIlGiorno) return "Tutto il g."
-        // evento iniziato in un giorno precedente: mostra la fine
-        if (Dati.mezzanotte(e.inizio) < e.giorno) return "→ " + ora.format(e.fine)
-        return ora.format(e.inizio)
+    private fun orario(e: Evento): String = when {
+        e.intero -> "Tutto il g."
+        e.primo && e.ultimo -> ora.format(e.inizio)
+        e.primo -> ora.format(e.inizio) + " →"      // continua nei giorni dopo
+        else -> "→ " + ora.format(e.fine)           // ultimo giorno: mostra la fine
     }
 
     private fun nomeGiorno(t: Long): String {

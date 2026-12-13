@@ -18,8 +18,13 @@ data class Evento(
     val tuttoIlGiorno: Boolean,
     val calId: Long,
     val colore: Int,
-    val giorno: Long        // mezzanotte locale del giorno in cui mostrarlo
-)
+    val giorno: Long,       // mezzanotte locale del giorno in cui mostrarlo
+    val primo: Boolean = true,   // per gli eventi su più giorni: è il giorno di inizio?
+    val ultimo: Boolean = true   // è il giorno di fine?
+) {
+    /** In questo giorno occupa tutta la giornata (tutto il giorno, o giorno intermedio). */
+    val intero get() = tuttoIlGiorno || (!primo && !ultimo)
+}
 
 /** Preferenze: quali calendari stanno nella legenda, quali sono spenti, etichette e giorni. */
 class Prefs(ctx: Context) {
@@ -148,15 +153,22 @@ object Dati {
                 }
                 if (fine <= ora) continue
                 if (inizio >= fineFinestra) continue
-                val giorno = maxOf(mezzanotte(inizio), oggi)
-                out += Evento(
-                    c.getLong(0), inizio, fine, c.getString(3)?.takeIf { it.isNotBlank() } ?: "(senza titolo)",
-                    allDay, c.getLong(5), c.getInt(6) or 0xFF000000.toInt(), giorno
-                )
+                // un evento su più giorni compare in ognuno dei suoi giorni
+                val primoGiorno = mezzanotte(inizio)
+                val ultimoGiorno = mezzanotte(maxOf(inizio, fine - 1))
+                var g = maxOf(primoGiorno, oggi)
+                while (g <= ultimoGiorno && g < fineFinestra) {
+                    out += Evento(
+                        c.getLong(0), inizio, fine, c.getString(3)?.takeIf { it.isNotBlank() } ?: "(senza titolo)",
+                        allDay, c.getLong(5), c.getInt(6) or 0xFF000000.toInt(), g,
+                        primo = g == primoGiorno, ultimo = g == ultimoGiorno
+                    )
+                    g = Calendar.getInstance().apply { timeInMillis = g; add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
+                }
             }
         }
         // per giorno; nello stesso giorno prima quelli "tutto il giorno", poi per orario
-        return out.sortedWith(compareBy<Evento>({ it.giorno }, { !it.tuttoIlGiorno }, { it.inizio }, { it.titolo }))
+        return out.sortedWith(compareBy<Evento>({ it.giorno }, { !it.intero }, { it.inizio }, { it.titolo }))
     }
 
     private fun locale(tUtc: Long, utc: TimeZone): Long {
