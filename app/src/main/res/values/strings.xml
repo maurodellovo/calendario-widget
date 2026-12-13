@@ -5,4 +5,8 @@
     <string name="widget_desc">Agenda con legenda: tocca un calendario per spegnerlo o riaccenderlo</string>
     <string name="legenda_name">Legenda Calendar</string>
     <string name="legenda_desc">Striscia di legenda: tocca un calendario per mostrarlo o nasconderlo in Google Calendar</string>
+    <string name="mese_name">Calendario mese</string>
+    <string name="mese_desc">Mese intero con gli eventi e la legenda dei calendari</string>
+    <string name="pallini_name">Calendario mese e settimana</string>
+    <string name="pallini_desc">Mese a pallini colorati; tocca una settimana per vederne gli eventi sotto</string>
 </resources>

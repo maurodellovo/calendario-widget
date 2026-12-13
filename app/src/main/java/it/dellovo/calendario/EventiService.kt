@@ -12,17 +12,27 @@ import java.util.Calendar
 import java.util.Locale
 
 class EventiService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Fabbrica(applicationContext)
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Fabbrica(
+        applicationContext,
+        intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, -1),
+        intent.getBooleanExtra("pallini", false)
+    )
 }
 
-private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteViewsFactory {
+private class Fabbrica(private val ctx: Context, private val widgetId: Int, private val pallini: Boolean) : RemoteViewsService.RemoteViewsFactory {
     private var eventi: List<Evento> = emptyList()
     private val ora = SimpleDateFormat("HH:mm", Locale.ITALIAN)
     private val giorno = SimpleDateFormat("EEEE d MMMM", Locale.ITALIAN)
 
     override fun onCreate() {}
     override fun onDataSetChanged() {
-        eventi = try { Dati.eventi(ctx) } catch (e: Exception) { emptyList() }
+        eventi = try {
+            if (pallini) {
+                // la settimana toccata nel mese, per intero
+                val lun = Prefs(ctx).settimana(widgetId).takeIf { it > 0 } ?: Dati.lunedi(System.currentTimeMillis())
+                Dati.eventi(ctx, lun, 7, escludiPassati = false)
+            } else Dati.eventi(ctx)
+        } catch (e: Exception) { emptyList() }
     }
     override fun onDestroy() {}
     override fun getCount() = eventi.size

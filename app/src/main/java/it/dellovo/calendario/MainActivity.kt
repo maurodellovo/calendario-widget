@@ -135,6 +135,8 @@ class MainActivity : Activity() {
 
         col.addView(testo("Widget disponibili (tieni premuto su un punto vuoto della Home → Widget):\n" +
                 "• \"${getString(R.string.widget_name)}\": agenda con legenda, spegne i calendari solo nel widget.\n" +
+                "• \"${getString(R.string.mese_name)}\": il mese intero con gli eventi.\n" +
+                "• \"${getString(R.string.pallini_name)}\": mese a pallini; tocca una settimana per vederne gli eventi.\n" +
                 "• \"${getString(R.string.legenda_name)}\": solo la striscia; mette o toglie la spunta in Google Calendar, " +
                 "così cambia anche il widget di Google.", 13f))
 

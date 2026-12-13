@@ -65,6 +65,30 @@
                 android:resource="@xml/legenda_info" />
         </receiver>
 
+        <receiver
+            android:name=".MeseWidget"
+            android:exported="true"
+            android:label="@string/mese_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mese_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PalliniWidget"
+            android:exported="true"
+            android:label="@string/pallini_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pallini_info" />
+        </receiver>
+
         <service
             android:name=".EventiService"
             android:exported="false"

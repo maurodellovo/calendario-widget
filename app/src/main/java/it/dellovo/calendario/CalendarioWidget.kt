@@ -22,13 +22,15 @@ class CalendarioWidget : AppWidgetProvider() {
         const val AZIONE_AGGIORNA = "it.dellovo.calendario.AGGIORNA"
         const val EXTRA_CAL = "cal"
 
-        private val CHIP = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
-        private val PALLINO = intArrayOf(R.id.pallino0, R.id.pallino1, R.id.pallino2, R.id.pallino3, R.id.pallino4, R.id.pallino5)
-        private val NOME = intArrayOf(R.id.nome0, R.id.nome1, R.id.nome2, R.id.nome3, R.id.nome4, R.id.nome5)
+        val CHIP = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
+        val PALLINO = intArrayOf(R.id.pallino0, R.id.pallino1, R.id.pallino2, R.id.pallino3, R.id.pallino4, R.id.pallino5)
+        val NOME = intArrayOf(R.id.nome0, R.id.nome1, R.id.nome2, R.id.nome3, R.id.nome4, R.id.nome5)
 
         /** Ridisegna tutti i widget: legenda subito, elenco eventi ricaricato. */
         fun aggiornaTutti(ctx: Context) {
             LegendaWidget.aggiorna(ctx)
+            MeseWidget.aggiorna(ctx)
+            PalliniWidget.aggiorna(ctx)
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, CalendarioWidget::class.java))
             if (ids.isEmpty()) return
@@ -45,6 +47,32 @@ class CalendarioWidget : AppWidgetProvider() {
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.lista)
             AggiornaJob.programma(ctx)
             programmaMezzanotte(ctx)
+        }
+
+        /** Riempie la riga della legenda (id chip0..5) di un widget; il tocco spegne/accende il calendario. */
+        fun riempiLegenda(ctx: Context, v: RemoteViews): List<Cal> {
+        val prefs = Prefs(ctx)
+        val legenda = Dati.legenda(ctx)
+        val spenti = prefs.spenti
+        for (i in CHIP.indices) {
+            val cal = legenda.getOrNull(i)
+            if (cal == null) { v.setViewVisibility(CHIP[i], View.GONE); continue }
+            val acceso = cal.id !in spenti
+            v.setViewVisibility(CHIP[i], View.VISIBLE)
+            v.setImageViewResource(PALLINO[i], if (acceso) R.drawable.pallino_pieno else R.drawable.pallino_vuoto)
+            v.setInt(PALLINO[i], "setColorFilter", cal.colore)
+            v.setTextViewText(NOME[i], prefs.etichetta(cal))
+            v.setTextColor(NOME[i], if (acceso) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
+            val inverti = Intent(ctx, CalendarioWidget::class.java)
+                .setAction(AZIONE_INVERTI)
+                .putExtra(EXTRA_CAL, cal.id)
+                .setData(Uri.parse("cal://${cal.id}"))   // rende unico il PendingIntent
+            v.setOnClickPendingIntent(CHIP[i],
+                PendingIntent.getBroadcast(ctx, cal.id.toInt(), inverti,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        v.setViewVisibility(R.id.legenda, if (legenda.isEmpty()) View.GONE else View.VISIBLE)
+        return legenda
         }
 
         private fun costruisci(ctx: Context, widgetId: Int): RemoteViews {
@@ -65,27 +93,8 @@ class CalendarioWidget : AppWidgetProvider() {
                 PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
 
-            // Legenda
-            val legenda = Dati.legenda(ctx)
+            val legenda = riempiLegenda(ctx, v)
             val spenti = prefs.spenti
-            for (i in CHIP.indices) {
-                val cal = legenda.getOrNull(i)
-                if (cal == null) { v.setViewVisibility(CHIP[i], View.GONE); continue }
-                val acceso = cal.id !in spenti
-                v.setViewVisibility(CHIP[i], View.VISIBLE)
-                v.setImageViewResource(PALLINO[i], if (acceso) R.drawable.pallino_pieno else R.drawable.pallino_vuoto)
-                v.setInt(PALLINO[i], "setColorFilter", cal.colore)
-                v.setTextViewText(NOME[i], prefs.etichetta(cal))
-                v.setTextColor(NOME[i], if (acceso) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
-                val inverti = Intent(ctx, CalendarioWidget::class.java)
-                    .setAction(AZIONE_INVERTI)
-                    .putExtra(EXTRA_CAL, cal.id)
-                    .setData(Uri.parse("cal://${cal.id}"))   // rende unico il PendingIntent
-                v.setOnClickPendingIntent(CHIP[i],
-                    PendingIntent.getBroadcast(ctx, cal.id.toInt(), inverti,
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            }
-            v.setViewVisibility(R.id.legenda, if (legenda.isEmpty()) View.GONE else View.VISIBLE)
 
             // Elenco eventi
             val servizio = Intent(ctx, EventiService::class.java)
@@ -108,7 +117,7 @@ class CalendarioWidget : AppWidgetProvider() {
         }
 
         /** Un aggiornamento poco dopo mezzanotte, perché "oggi" cambi giorno. */
-        private fun programmaMezzanotte(ctx: Context) {
+        fun programmaMezzanotte(ctx: Context) {
             val am = ctx.getSystemService(AlarmManager::class.java) ?: return
             val domani = Calendar.getInstance().apply {
                 timeInMillis = Dati.mezzanotte(System.currentTimeMillis())

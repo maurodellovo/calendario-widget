@@ -26,6 +26,13 @@ data class Evento(
     val intero get() = tuttoIlGiorno || (!primo && !ultimo)
 }
 
+data class Istanza(
+    val id: Long, val inizio: Long, val fine: Long, val titolo: String, val tuttoIlGiorno: Boolean,
+    val calId: Long, val colore: Int, val primoGiorno: Long, val ultimoGiorno: Long
+) {
+    val giorni get() = ((ultimoGiorno - primoGiorno + 43_200_000L) / 86_400_000L).toInt() + 1
+}
+
 /** Preferenze: quali calendari stanno nella legenda, quali sono spenti, etichette e giorni. */
 class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
@@ -49,6 +56,13 @@ class Prefs(ctx: Context) {
 
     fun etichetta(c: Cal): String = p.getString("nome_${c.id}", null)?.takeIf { it.isNotBlank() } ?: c.nome
     fun setEtichetta(id: Long, s: String) = p.edit().putString("nome_$id", s.trim()).apply()
+
+    /** Mese mostrato da un widget, come scarto rispetto al mese corrente. */
+    fun scartoMese(w: Int) = p.getInt("mese_$w", 0)
+    fun setScartoMese(w: Int, v: Int) = p.edit().putInt("mese_$w", v).commit()
+    /** Lunedì della settimana scelta in un widget a pallini (0 = nessuna). */
+    fun settimana(w: Int) = p.getLong("sett_$w", 0L)
+    fun setSettimana(w: Int, v: Long) = p.edit().putLong("sett_$w", v).commit()
 
     fun inverti(id: Long) {
         val s = spenti.toMutableSet()
@@ -111,23 +125,26 @@ object Dati {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    /** Gli eventi dei calendari accesi, da oggi per N giorni. */
-    fun eventi(ctx: Context): List<Evento> {
+    fun piuGiorni(t: Long, n: Int): Long =
+        Calendar.getInstance().apply { timeInMillis = t; add(Calendar.DAY_OF_YEAR, n) }.timeInMillis
+
+    /** Lunedì (mezzanotte) della settimana che contiene t. */
+    fun lunedi(t: Long): Long = Calendar.getInstance(java.util.Locale.ITALIAN).apply {
+        firstDayOfWeek = Calendar.MONDAY; minimalDaysInFirstWeek = 4
+        timeInMillis = mezzanotte(t); set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+    }.timeInMillis.let { mezzanotte(it) }
+
+    /** Le istanze (non divise per giorno) dei calendari accesi che toccano [da, a). */
+    fun istanze(ctx: Context, da: Long, a: Long): List<Istanza> {
         if (!permesso(ctx)) return emptyList()
         val prefs = Prefs(ctx)
         val accesi = legenda(ctx).map { it.id }.filter { it !in prefs.spenti }
         if (accesi.isEmpty()) return emptyList()
 
-        val ora = System.currentTimeMillis()
-        val oggi = mezzanotte(ora)
-        val fineFinestra = Calendar.getInstance().apply {
-            timeInMillis = oggi; add(Calendar.DAY_OF_YEAR, prefs.giorni)
-        }.timeInMillis
-
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             // margine di un giorno per gli eventi "tutto il giorno", salvati in UTC
-            ContentUris.appendId(it, oggi - 86_400_000L)
-            ContentUris.appendId(it, fineFinestra + 86_400_000L)
+            ContentUris.appendId(it, da - 86_400_000L)
+            ContentUris.appendId(it, a + 86_400_000L)
         }.build()
         val proj = arrayOf(
             CalendarContract.Instances.EVENT_ID,
@@ -140,7 +157,7 @@ object Dati {
         )
         val sel = CalendarContract.Instances.CALENDAR_ID + " IN (" + accesi.joinToString(",") + ")"
         val utc = TimeZone.getTimeZone("UTC")
-        val out = mutableListOf<Evento>()
+        val out = mutableListOf<Istanza>()
         ctx.contentResolver.query(uri, proj, sel, null, CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
             while (c.moveToNext()) {
                 val allDay = c.getInt(4) == 1
@@ -151,20 +168,34 @@ object Dati {
                     inizio = locale(inizio, utc)
                     fine = locale(fine, utc)
                 }
-                if (fine <= ora) continue
-                if (inizio >= fineFinestra) continue
-                // un evento su più giorni compare in ognuno dei suoi giorni
-                val primoGiorno = mezzanotte(inizio)
-                val ultimoGiorno = mezzanotte(maxOf(inizio, fine - 1))
-                var g = maxOf(primoGiorno, oggi)
-                while (g <= ultimoGiorno && g < fineFinestra) {
-                    out += Evento(
-                        c.getLong(0), inizio, fine, c.getString(3)?.takeIf { it.isNotBlank() } ?: "(senza titolo)",
-                        allDay, c.getLong(5), c.getInt(6) or 0xFF000000.toInt(), g,
-                        primo = g == primoGiorno, ultimo = g == ultimoGiorno
-                    )
-                    g = Calendar.getInstance().apply { timeInMillis = g; add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
-                }
+                if (fine <= da || inizio >= a) continue
+                out += Istanza(
+                    c.getLong(0), inizio, fine, c.getString(3)?.takeIf { it.isNotBlank() } ?: "(senza titolo)",
+                    allDay, c.getLong(5), c.getInt(6) or 0xFF000000.toInt(),
+                    mezzanotte(inizio), mezzanotte(maxOf(inizio, fine - 1))
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * Gli eventi divisi per giorno. Senza argomenti: da oggi per i giorni scelti nelle impostazioni,
+     * senza quelli già finiti.
+     */
+    fun eventi(ctx: Context, da: Long? = null, giorni: Int? = null, escludiPassati: Boolean = true): List<Evento> {
+        val ora = System.currentTimeMillis()
+        val inizioFin = da ?: mezzanotte(ora)
+        val fineFin = piuGiorni(inizioFin, giorni ?: Prefs(ctx).giorni)
+        val out = mutableListOf<Evento>()
+        for (i in istanze(ctx, inizioFin, fineFin)) {
+            if (escludiPassati && i.fine <= ora) continue
+            // un evento su più giorni compare in ognuno dei suoi giorni
+            var g = maxOf(i.primoGiorno, inizioFin)
+            while (g <= i.ultimoGiorno && g < fineFin) {
+                out += Evento(i.id, i.inizio, i.fine, i.titolo, i.tuttoIlGiorno, i.calId, i.colore, g,
+                    primo = g == i.primoGiorno, ultimo = g == i.ultimoGiorno)
+                g = piuGiorni(g, 1)
             }
         }
         // per giorno; nello stesso giorno prima quelli "tutto il giorno", poi per orario
