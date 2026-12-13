@@ -46,7 +46,9 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
             v.setViewVisibility(R.id.separatore, View.GONE)
         }
 
-        v.setInt(R.id.barra, "setColorFilter", e.colore)
+        // eventi su più giorni: stesso colore del calendario, ma più scuro
+        val suPiuGiorni = !(e.primo && e.ultimo)
+        v.setInt(R.id.barra, "setColorFilter", if (suPiuGiorni) scurisci(e.colore) else e.colore)
         v.setTextViewText(R.id.ora, orario(e))
         v.setTextViewText(R.id.testo, e.titolo)
 
@@ -63,6 +65,13 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
         e.primo && e.ultimo -> ora.format(e.inizio)
         e.primo -> ora.format(e.inizio) + " →"      // continua nei giorni dopo
         else -> "→ " + ora.format(e.fine)           // ultimo giorno: mostra la fine
+    }
+
+    private fun scurisci(c: Int, f: Float = 0.55f): Int {
+        val r = ((c shr 16) and 0xFF) * f
+        val g = ((c shr 8) and 0xFF) * f
+        val b = (c and 0xFF) * f
+        return (0xFF shl 24) or (r.toInt() shl 16) or (g.toInt() shl 8) or b.toInt()
     }
 
     private fun nomeGiorno(t: Long): String {
