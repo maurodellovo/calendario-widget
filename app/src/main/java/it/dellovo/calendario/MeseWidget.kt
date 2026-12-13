@@ -106,6 +106,7 @@ object MeseComune {
             PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java), FLAG))
 
         val legenda = CalendarioWidget.riempiLegenda(ctx, v)
+        CalendarioWidget.nuovoEvento(ctx, v)
 
         // Dimensioni dell'immagine della griglia
         val opz = mgr.getAppWidgetOptions(id)
@@ -161,16 +162,10 @@ object MeseComune {
             v.setTextViewText(R.id.vuoto, when {
                 !Dati.permesso(ctx) -> "Tocca ⚙ per dare il permesso di leggere il calendario"
                 legenda.isEmpty() -> "Tocca ⚙ per scegliere i calendari"
-                else -> "Nessun evento nei prossimi 31 giorni"
+                else -> "Nessun evento nei 31 giorni da qui"
             })
-            // tocco su una settimana: l'elenco (da oggi, un mese) scorre fino a quella settimana
-            val elenco = Dati.eventi(ctx, giorni = 31)
-            val pos = elenco.indexOfFirst { it.giorno >= scelta }
-            v.setScrollPosition(R.id.lista, when {
-                elenco.isEmpty() -> 0
-                pos < 0 -> elenco.size - 1
-                else -> pos
-            })
+            // l'elenco parte dalla settimana toccata (da oggi, se è questa) e torna in cima
+            v.setScrollPosition(R.id.lista, 0)
             v.setPendingIntentTemplate(R.id.lista, PendingIntent.getActivity(ctx, 3,
                 Intent(ctx, ApriEvento::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }

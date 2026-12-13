@@ -48,6 +48,13 @@ class CalendarioWidget : AppWidgetProvider() {
             programmaMezzanotte(ctx)
         }
 
+        /** Il pulsante + apre l'app Calendario sulla creazione di un nuovo evento. */
+        fun nuovoEvento(ctx: Context, v: RemoteViews) {
+            val i = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+            v.setOnClickPendingIntent(R.id.nuovo,
+                PendingIntent.getActivity(ctx, 4, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+
         /** Riempie la riga della legenda (id chip0..5) di un widget; il tocco spegne/accende il calendario. */
         fun riempiLegenda(ctx: Context, v: RemoteViews): List<Cal> {
         val prefs = Prefs(ctx)
@@ -93,6 +100,7 @@ class CalendarioWidget : AppWidgetProvider() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
 
             val legenda = riempiLegenda(ctx, v)
+            nuovoEvento(ctx, v)
             val spenti = prefs.spenti
 
             // Elenco eventi

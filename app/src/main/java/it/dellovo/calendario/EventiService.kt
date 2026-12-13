@@ -28,8 +28,10 @@ private class Fabbrica(private val ctx: Context, private val widgetId: Int, priv
     override fun onDataSetChanged() {
         eventi = try {
             if (pallini) {
-                // sempre da oggi, per un mese
-                Dati.eventi(ctx, giorni = 31)
+                // dalla settimana toccata nel mese (da oggi, se è quella attuale o passata), per un mese
+                val oggi = Dati.mezzanotte(System.currentTimeMillis())
+                val da = maxOf(oggi, Prefs(ctx).settimana(widgetId))
+                Dati.eventi(ctx, da, 31, escludiPassati = da == oggi)
             } else Dati.eventi(ctx)
         } catch (e: Exception) { emptyList() }
     }

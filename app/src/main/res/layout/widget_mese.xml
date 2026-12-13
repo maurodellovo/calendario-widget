@@ -38,6 +38,15 @@
             android:textColor="#CCFFFFFF"
             android:textSize="22sp" />
         <TextView
+            android:id="@+id/nuovo"
+            android:layout_width="36dp"
+            android:layout_height="32dp"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#FF8AB4F8"
+            android:textSize="24sp"
+            android:contentDescription="Nuovo evento" />
+        <TextView
             android:id="@+id/impostazioni"
             android:layout_width="36dp"
             android:layout_height="32dp"
