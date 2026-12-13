@@ -28,9 +28,8 @@ private class Fabbrica(private val ctx: Context, private val widgetId: Int, priv
     override fun onDataSetChanged() {
         eventi = try {
             if (pallini) {
-                // la settimana toccata nel mese, per intero
-                val lun = Prefs(ctx).settimana(widgetId).takeIf { it > 0 } ?: Dati.lunedi(System.currentTimeMillis())
-                Dati.eventi(ctx, lun, 7, escludiPassati = false)
+                // sempre da oggi, per un mese
+                Dati.eventi(ctx, giorni = 31)
             } else Dati.eventi(ctx)
         } catch (e: Exception) { emptyList() }
     }

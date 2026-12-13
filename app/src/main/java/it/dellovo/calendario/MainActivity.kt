@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (Dati.permesso(this) && Dati.permessoScrittura(this) && righe.isEmpty()) disegna()
+        if (Dati.permesso(this) && righe.isEmpty()) disegna()
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -60,13 +60,12 @@ class MainActivity : Activity() {
         }
         col.addView(testo("Calendario con legenda", 22f, true))
 
-        if (!Dati.permesso(this) || !Dati.permessoScrittura(this)) {
-            col.addView(testo("Per mostrare i tuoi eventi il widget deve poter leggere i calendari del telefono; " +
-                    "la striscia \"Legenda Calendar\" deve anche poter mettere o togliere la spunta ai calendari. " +
+        if (!Dati.permesso(this)) {
+            col.addView(testo("Per mostrare i tuoi eventi il widget deve poter leggere i calendari del telefono. " +
                     "I dati restano sul telefono: l'app non usa Internet."))
             col.addView(Button(this).apply {
                 text = "Consenti accesso al calendario"
-                setOnClickListener { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 1) }
+                setOnClickListener { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1) }
             })
             setContentView(ScrollView(this).apply { addView(col) })
             return
@@ -134,11 +133,9 @@ class MainActivity : Activity() {
         })
 
         col.addView(testo("Widget disponibili (tieni premuto su un punto vuoto della Home → Widget):\n" +
-                "• \"${getString(R.string.widget_name)}\": agenda con legenda, spegne i calendari solo nel widget.\n" +
+                "• \"${getString(R.string.widget_name)}\": agenda con legenda.\n" +
                 "• \"${getString(R.string.mese_name)}\": il mese intero con gli eventi.\n" +
-                "• \"${getString(R.string.pallini_name)}\": mese a pallini; tocca una settimana per vederne gli eventi.\n" +
-                "• \"${getString(R.string.legenda_name)}\": solo la striscia; mette o toglie la spunta in Google Calendar, " +
-                "così cambia anche il widget di Google.", 13f))
+                "• \"${getString(R.string.pallini_name)}\": mese e agenda di un mese; tocca una settimana per andarci.", 13f))
 
         setContentView(ScrollView(this).apply { addView(col) })
     }

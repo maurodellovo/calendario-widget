@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="pallini_griglia">200dp</dimen>
+    <dimen name="pallini_griglia">260dp</dimen>
 </resources>

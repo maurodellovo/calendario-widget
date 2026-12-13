@@ -77,18 +77,6 @@ object Dati {
     fun permesso(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    fun permessoScrittura(ctx: Context) =
-        ctx.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
-
-    /** Mette o toglie la spunta del calendario in Android (la stessa del menu di Google Calendar). */
-    fun impostaVisibile(ctx: Context, id: Long, visibile: Boolean): Boolean = try {
-        val valori = android.content.ContentValues().apply {
-            put(CalendarContract.Calendars.VISIBLE, if (visibile) 1 else 0)
-        }
-        ctx.contentResolver.update(
-            ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id), valori, null, null) > 0
-    } catch (e: Exception) { false }
-
     fun calendari(ctx: Context): List<Cal> {
         if (!permesso(ctx)) return emptyList()
         val out = mutableListOf<Cal>()

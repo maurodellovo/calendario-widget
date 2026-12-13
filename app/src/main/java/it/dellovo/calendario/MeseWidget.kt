@@ -113,7 +113,7 @@ object MeseComune {
         val hDp = opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 420
         val testaDp = 20 + 34 + (if (legenda.isEmpty()) 0 else 44) + 20
         val grigliaWDp = (wDp - 20).coerceAtLeast(150)
-        val grigliaHDp = if (pallini) 200 else (hDp - testaDp).coerceAtLeast(150)
+        val grigliaHDp = if (pallini) 260 else (hDp - testaDp).coerceAtLeast(150)
         // limite di memoria delle immagini nei widget: non oltre ~1100 px di lato
         val scala = minOf(dens, 1100f / grigliaWDp, 1600f / grigliaHDp)
         val bw = (grigliaWDp * scala).toInt(); val bh = (grigliaHDp * scala).toInt()
@@ -161,7 +161,15 @@ object MeseComune {
             v.setTextViewText(R.id.vuoto, when {
                 !Dati.permesso(ctx) -> "Tocca ⚙ per dare il permesso di leggere il calendario"
                 legenda.isEmpty() -> "Tocca ⚙ per scegliere i calendari"
-                else -> "Nessun evento in questa settimana"
+                else -> "Nessun evento nei prossimi 31 giorni"
+            })
+            // tocco su una settimana: l'elenco (da oggi, un mese) scorre fino a quella settimana
+            val elenco = Dati.eventi(ctx, giorni = 31)
+            val pos = elenco.indexOfFirst { it.giorno >= scelta }
+            v.setScrollPosition(R.id.lista, when {
+                elenco.isEmpty() -> 0
+                pos < 0 -> elenco.size - 1
+                else -> pos
             })
             v.setPendingIntentTemplate(R.id.lista, PendingIntent.getActivity(ctx, 3,
                 Intent(ctx, ApriEvento::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))

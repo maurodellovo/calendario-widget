@@ -70,10 +70,10 @@ object Disegno {
         sfondo(cv, w, h, sett.size, dp)
 
         val numSett = pennello(dp, 8.5f, ALTRO_MESE)
-        val testoEv = pennello(dp, 11f, Color.WHITE)
-        val piu = pennello(dp, 11f, Color.parseColor("#AAAABB"), true).apply { textAlign = Paint.Align.CENTER }
+        val testoEv = pennello(dp, 9.5f, Color.WHITE)
+        val piu = pennello(dp, 10f, Color.parseColor("#AAAABB"), true).apply { textAlign = Paint.Align.CENTER }
         val testaH = 21 * dp
-        val corsiaH = 17 * dp
+        val corsiaH = 14.5f * dp
         val gap = 2 * dp
         val corsieMax = maxOf(1, ((rigaH - testaH - gap) / (corsiaH + gap)).toInt())
 
@@ -120,12 +120,12 @@ object Disegno {
                 cv.drawRoundRect(RectF(rect.left, rect.top, rect.left + 3 * dp, rect.bottom), 1.5f * dp, 1.5f * dp, f)
                 cv.save()
                 cv.clipRect(rect.left + 5 * dp, rect.top, rect.right - 2 * dp, rect.bottom)
-                cv.drawText(e.titolo, rect.left + 6 * dp, rect.bottom - 4.5f * dp, testoEv)
+                cv.drawText(e.titolo, rect.left + 6 * dp, rect.bottom - 4f * dp, testoEv)
                 cv.restore()
             }
             if (traboccano) for (c in 0 until 7) if (fuori[c] > 0) {
                 val y = top + testaH + (corsieMax - 1) * (corsiaH + gap)
-                cv.drawText("+${fuori[c]}", colW * c + colW / 2, y + corsiaH - 4.5f * dp, piu)
+                cv.drawText("+${fuori[c]}", colW * c + colW / 2, y + corsiaH - 4f * dp, piu)
             }
         }
         return bmp
@@ -143,28 +143,52 @@ object Disegno {
         sfondo(cv, w, h, sett.size, dp)
 
         val pallino = Paint(Paint.ANTI_ALIAS_FLAG)
+        val numY = 17 * dp          // base del numero dentro la riga
+        val palliniY = 25 * dp      // pallini degli eventi di un giorno
+        val lineeY = 31 * dp        // prima linea degli eventi su più giorni
+        val lineaH = 3.5f * dp
+        val lineaGap = 2 * dp
+        val corsieMax = maxOf(1, ((rigaH - lineeY - 1 * dp) / (lineaH + lineaGap)).toInt())
         for ((r, lun) in sett.withIndex()) {
             val top = rigaH * r
             if (lun == scelta) {
                 val rr = RectF(1 * dp, top + 1 * dp, w - 1 * dp, top + rigaH - 1 * dp)
                 cv.drawRoundRect(rr, 10 * dp, 10 * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SELEZIONE })
             }
-            val numY = top + rigaH * 0.52f
+            val dom = Dati.piuGiorni(lun, 6)
             for (c in 0 until 7) {
                 val g = Dati.piuGiorni(lun, c)
                 val cx = colW * c + colW / 2
-                numero(cv, g, mese, cx, numY, dp, 14f)
-                // un pallino per ogni calendario con eventi quel giorno, nell'ordine della legenda
-                val colori = istanze.filter { it.primoGiorno <= g && it.ultimoGiorno >= g }
+                numero(cv, g, mese, cx, top + numY, dp, 14f)
+                // pallini: un colore per calendario, solo per gli eventi di un giorno
+                val colori = istanze.filter { it.giorni == 1 && it.primoGiorno == g }
                     .sortedBy { ordine.indexOf(it.calId) }.map { it.calId to it.colore }.distinctBy { it.first }
                     .take(4).map { it.second }
-                val d = 5.5f * dp; val spazio = 3 * dp
+                val d = 5f * dp; val spazio = 3 * dp
                 var x = cx - (colori.size * d + (colori.size - 1) * spazio) / 2 + d / 2
                 for (col in colori) {
                     pallino.color = col
-                    cv.drawCircle(x, numY + 9 * dp, d / 2, pallino)
+                    cv.drawCircle(x, top + palliniY, d / 2, pallino)
                     x += d + spazio
                 }
+            }
+            // linee: gli eventi su più giorni attraversano i loro giorni
+            val lunghi = istanze.filter { it.giorni > 1 && it.primoGiorno <= dom && it.ultimoGiorno >= lun }
+                .sortedWith(compareBy<Istanza>({ maxOf(it.primoGiorno, lun) }, { -it.giorni }))
+            val occ = mutableListOf<BooleanArray>()
+            for (e in lunghi) {
+                val c0 = ((maxOf(e.primoGiorno, lun) - lun + GIORNO / 2) / GIORNO).toInt()
+                val c1 = ((minOf(e.ultimoGiorno, dom) - lun + GIORNO / 2) / GIORNO).toInt()
+                var corsia = occ.indexOfFirst { o -> (c0..c1).none { o[it] } }
+                if (corsia < 0) { occ += BooleanArray(7); corsia = occ.size - 1 }
+                if (corsia >= corsieMax) continue
+                for (c in c0..c1) occ[corsia][c] = true
+                val y = top + lineeY + corsia * (lineaH + lineaGap)
+                // estremi arrotondati dove l'evento inizia o finisce in questa settimana
+                val sx = colW * c0 + (if (e.primoGiorno >= lun) 6 * dp else 0f)
+                val dx = colW * (c1 + 1) - (if (e.ultimoGiorno <= dom) 6 * dp else 0f)
+                pallino.color = e.colore
+                cv.drawRoundRect(RectF(sx, y, dx, y + lineaH), lineaH / 2, lineaH / 2, pallino)
             }
         }
         return bmp
