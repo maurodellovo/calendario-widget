@@ -6,5 +6,5 @@
     <string name="mese_name">Calendario mese</string>
     <string name="mese_desc">Mese intero con gli eventi e la legenda dei calendari</string>
     <string name="pallini_name">Calendario mese e settimana</string>
-    <string name="pallini_desc">Mese con pallini e linee colorate, sotto l'agenda di un mese da oggi</string>
+    <string name="pallini_desc">Mese con pallini e linee colorate, sotto l\'agenda di un mese da oggi</string>
 </resources>
