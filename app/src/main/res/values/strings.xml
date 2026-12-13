@@ -3,4 +3,6 @@
     <string name="app_name">Calendario legenda</string>
     <string name="widget_name">Calendario con legenda</string>
     <string name="widget_desc">Agenda con legenda: tocca un calendario per spegnerlo o riaccenderlo</string>
+    <string name="legenda_name">Legenda Calendar</string>
+    <string name="legenda_desc">Striscia di legenda: tocca un calendario per mostrarlo o nasconderlo in Google Calendar</string>
 </resources>

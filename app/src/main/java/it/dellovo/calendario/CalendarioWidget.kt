@@ -28,6 +28,7 @@ class CalendarioWidget : AppWidgetProvider() {
 
         /** Ridisegna tutti i widget: legenda subito, elenco eventi ricaricato. */
         fun aggiornaTutti(ctx: Context) {
+            LegendaWidget.aggiorna(ctx)
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, CalendarioWidget::class.java))
             if (ids.isEmpty()) return
