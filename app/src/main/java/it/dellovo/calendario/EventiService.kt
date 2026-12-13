@@ -35,12 +35,24 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
         val v = RemoteViews(ctx.packageName, R.layout.widget_evento)
         val e = eventi.getOrNull(position) ?: return v
 
+        // Intestazione della settimana sul primo evento di ogni settimana
+        val nuovaSettimana = position == 0 || lunedi(eventi[position - 1].giorno) != lunedi(e.giorno)
+        if (nuovaSettimana) {
+            v.setViewVisibility(R.id.settimana, View.VISIBLE)
+            v.setTextViewText(R.id.settimana, nomeSettimana(e.giorno))
+            v.setViewVisibility(R.id.separatore_settimana, if (position == 0) View.GONE else View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.settimana, View.GONE)
+            v.setViewVisibility(R.id.separatore_settimana, View.GONE)
+        }
+
         // Intestazione del giorno sul primo evento di ogni giornata
         val nuovoGiorno = position == 0 || eventi[position - 1].giorno != e.giorno
         if (nuovoGiorno) {
             v.setViewVisibility(R.id.giorno, View.VISIBLE)
             v.setTextViewText(R.id.giorno, nomeGiorno(e.giorno))
-            v.setViewVisibility(R.id.separatore, if (position == 0) View.GONE else View.VISIBLE)
+            // linea sottile tra i giorni; al cambio di settimana c'è già quella spessa
+            v.setViewVisibility(R.id.separatore, if (nuovaSettimana) View.GONE else View.VISIBLE)
         } else {
             v.setViewVisibility(R.id.giorno, View.GONE)
             v.setViewVisibility(R.id.separatore, View.GONE)
@@ -72,6 +84,26 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
         val g = ((c shr 8) and 0xFF) * f
         val b = (c and 0xFF) * f
         return (0xFF shl 24) or (r.toInt() shl 16) or (g.toInt() shl 8) or b.toInt()
+    }
+
+    private fun calIso(t: Long) = Calendar.getInstance(Locale.ITALIAN).apply {
+        firstDayOfWeek = Calendar.MONDAY; minimalDaysInFirstWeek = 4; timeInMillis = t
+    }
+
+    private fun lunedi(t: Long): Long = calIso(t).apply {
+        set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+    }.timeInMillis.let { Dati.mezzanotte(it) }
+
+    private fun nomeSettimana(t: Long): String {
+        val n = calIso(t).get(Calendar.WEEK_OF_YEAR)
+        val lun = calIso(lunedi(t))
+        val dom = calIso(lunedi(t)).apply { add(Calendar.DAY_OF_YEAR, 6) }
+        val mese = SimpleDateFormat("MMMM", Locale.ITALIAN)
+        val periodo = if (lun.get(Calendar.MONTH) == dom.get(Calendar.MONTH))
+            "${lun.get(Calendar.DAY_OF_MONTH)}–${dom.get(Calendar.DAY_OF_MONTH)} ${mese.format(dom.time)}"
+        else
+            "${lun.get(Calendar.DAY_OF_MONTH)} ${mese.format(lun.time)} – ${dom.get(Calendar.DAY_OF_MONTH)} ${mese.format(dom.time)}"
+        return "Settimana $n · $periodo"
     }
 
     private fun nomeGiorno(t: Long): String {
