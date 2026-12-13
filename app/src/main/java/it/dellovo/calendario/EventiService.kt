@@ -40,8 +40,10 @@ private class Fabbrica(private val ctx: Context) : RemoteViewsService.RemoteView
         if (nuovoGiorno) {
             v.setViewVisibility(R.id.giorno, View.VISIBLE)
             v.setTextViewText(R.id.giorno, nomeGiorno(e.giorno))
+            v.setViewVisibility(R.id.separatore, if (position == 0) View.GONE else View.VISIBLE)
         } else {
             v.setViewVisibility(R.id.giorno, View.GONE)
+            v.setViewVisibility(R.id.separatore, View.GONE)
         }
 
         v.setInt(R.id.barra, "setColorFilter", e.colore)
