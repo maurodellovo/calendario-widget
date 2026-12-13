@@ -70,11 +70,11 @@ object Disegno {
         sfondo(cv, w, h, sett.size, dp)
 
         val numSett = pennello(dp, 8.5f, ALTRO_MESE)
-        val testoEv = pennello(dp, 9.5f, Color.WHITE)
-        val piu = pennello(dp, 10f, Color.parseColor("#AAAABB"), true).apply { textAlign = Paint.Align.CENTER }
-        val testaH = 21 * dp
-        val corsiaH = 14.5f * dp
-        val gap = 2 * dp
+        val testoEv = pennello(dp, 8.5f, Color.WHITE)
+        val piu = pennello(dp, 9f, Color.parseColor("#AAAABB"), true).apply { textAlign = Paint.Align.CENTER }
+        val testaH = 18 * dp
+        val corsiaH = 12.5f * dp
+        val gap = 1.5f * dp
         val corsieMax = maxOf(1, ((rigaH - testaH - gap) / (corsiaH + gap)).toInt())
 
         for ((r, lun) in sett.withIndex()) {
@@ -82,8 +82,8 @@ object Disegno {
             val n = Calendar.getInstance(java.util.Locale.ITALIAN).apply {
                 firstDayOfWeek = Calendar.MONDAY; minimalDaysInFirstWeek = 4; timeInMillis = lun
             }.get(Calendar.WEEK_OF_YEAR)
-            cv.drawText(n.toString(), 2 * dp, top + 10 * dp, numSett)
-            for (c in 0 until 7) numero(cv, Dati.piuGiorni(lun, c), mese, colW * c + colW / 2, top + 16 * dp, dp, 13f)
+            cv.drawText(n.toString(), 1.5f * dp, top + 9 * dp, numSett)
+            for (c in 0 until 7) numero(cv, Dati.piuGiorni(lun, c), mese, colW * c + colW / 2, top + 14 * dp, dp, 12f)
 
             val dom = Dati.piuGiorni(lun, 6)
             val evs = istanze.filter { it.primoGiorno <= dom && it.ultimoGiorno >= lun }
@@ -113,19 +113,19 @@ object Disegno {
 
             for ((e, cols, corsia) in dentro) {
                 val y = top + testaH + corsia * (corsiaH + gap)
-                val rect = RectF(colW * cols.first + 2 * dp, y, colW * (cols.last + 1) - 2 * dp, y + corsiaH)
+                val rect = RectF(colW * cols.first + 1 * dp, y, colW * (cols.last + 1) - 1 * dp, y + corsiaH)
                 val f = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (e.colore and 0x00FFFFFF) or 0x40000000 }
-                cv.drawRoundRect(rect, 4 * dp, 4 * dp, f)
+                cv.drawRoundRect(rect, 3 * dp, 3 * dp, f)
                 f.color = e.colore
-                cv.drawRoundRect(RectF(rect.left, rect.top, rect.left + 3 * dp, rect.bottom), 1.5f * dp, 1.5f * dp, f)
+                cv.drawRoundRect(RectF(rect.left, rect.top, rect.left + 2.5f * dp, rect.bottom), 1.2f * dp, 1.2f * dp, f)
                 cv.save()
-                cv.clipRect(rect.left + 5 * dp, rect.top, rect.right - 2 * dp, rect.bottom)
-                cv.drawText(e.titolo, rect.left + 6 * dp, rect.bottom - 4f * dp, testoEv)
+                cv.clipRect(rect.left + 3.5f * dp, rect.top, rect.right - 1 * dp, rect.bottom)
+                cv.drawText(e.titolo, rect.left + 4 * dp, rect.bottom - 3.5f * dp, testoEv)
                 cv.restore()
             }
             if (traboccano) for (c in 0 until 7) if (fuori[c] > 0) {
                 val y = top + testaH + (corsieMax - 1) * (corsiaH + gap)
-                cv.drawText("+${fuori[c]}", colW * c + colW / 2, y + corsiaH - 4f * dp, piu)
+                cv.drawText("+${fuori[c]}", colW * c + colW / 2, y + corsiaH - 3.5f * dp, piu)
             }
         }
         return bmp

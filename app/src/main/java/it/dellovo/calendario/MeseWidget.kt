@@ -110,9 +110,16 @@ object MeseComune {
 
         // Dimensioni dell'immagine della griglia
         val opz = mgr.getAppWidgetOptions(id)
-        val wDp = opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
-        val hDp = opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 420
-        val testaDp = 20 + 34 + (if (legenda.isEmpty()) 0 else 44) + 20
+        // Android 12+: misure esatte del widget; in verticale è quella più alta
+        @Suppress("DEPRECATION")
+        val misura = if (android.os.Build.VERSION.SDK_INT >= 31)
+            opz.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)?.maxByOrNull { it.height }
+        else null
+        val wDp = misura?.width?.toInt()
+            ?: opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
+        val hDp = misura?.height?.toInt()
+            ?: opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 420
+        val testaDp = 20 + 32 + (if (legenda.isEmpty()) 0 else 44) + 18
         val grigliaWDp = (wDp - 20).coerceAtLeast(150)
         val grigliaHDp = if (pallini) 260 else (hDp - testaDp).coerceAtLeast(150)
         // limite di memoria delle immagini nei widget: non oltre ~1100 px di lato
