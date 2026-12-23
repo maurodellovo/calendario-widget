@@ -19,6 +19,10 @@ class EventiService : RemoteViewsService() {
     )
 }
 
+/** Primo giorno dell'elenco del widget mese e settimana: il lunedì della settimana toccata (o di questa). */
+fun inizioElenco(ctx: Context, widgetId: Int): Long =
+    Prefs(ctx).settimana(widgetId).takeIf { it > 0 } ?: Dati.lunedi(System.currentTimeMillis())
+
 private class Fabbrica(private val ctx: Context, private val widgetId: Int, private val pallini: Boolean) : RemoteViewsService.RemoteViewsFactory {
     private var eventi: List<Evento> = emptyList()
     private val ora = SimpleDateFormat("HH:mm", Locale.ITALIAN)
@@ -28,10 +32,8 @@ private class Fabbrica(private val ctx: Context, private val widgetId: Int, priv
     override fun onDataSetChanged() {
         eventi = try {
             if (pallini) {
-                // dalla settimana toccata nel mese (da oggi, se è quella attuale o passata), per un mese
-                val oggi = Dati.mezzanotte(System.currentTimeMillis())
-                val da = maxOf(oggi, Prefs(ctx).settimana(widgetId))
-                Dati.eventi(ctx, da, 31, escludiPassati = da == oggi)
+                // dal lunedì della settimana toccata, per un mese, passati compresi (in grigio)
+                Dati.eventi(ctx, inizioElenco(ctx, widgetId), 31, escludiPassati = false)
             } else Dati.eventi(ctx)
         } catch (e: Exception) { emptyList() }
     }
@@ -74,6 +76,11 @@ private class Fabbrica(private val ctx: Context, private val widgetId: Int, priv
         v.setInt(R.id.barra, "setColorFilter", if (suPiuGiorni) scurisci(e.colore) else e.colore)
         v.setTextViewText(R.id.ora, orario(e))
         v.setTextViewText(R.id.testo, e.titolo)
+        // eventi già finiti: in grigio (sempre impostato, perché le righe vengono riutilizzate)
+        val passato = e.fine <= System.currentTimeMillis()
+        v.setTextColor(R.id.testo, if (passato) 0x80FFFFFF.toInt() else 0xFFFFFFFF.toInt())
+        v.setTextColor(R.id.ora, if (passato) 0x66FFFFFF else 0xCCFFFFFF.toInt())
+        v.setInt(R.id.barra, "setImageAlpha", if (passato) 90 else 255)
 
         val apri = Intent()
             .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))

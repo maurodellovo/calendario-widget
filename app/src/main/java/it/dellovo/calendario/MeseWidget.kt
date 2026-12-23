@@ -171,8 +171,11 @@ object MeseComune {
                 legenda.isEmpty() -> "Tocca ⚙ per scegliere i calendari"
                 else -> "Nessun evento nei 31 giorni da qui"
             })
-            // l'elenco parte dalla settimana toccata (da oggi, se è questa) e torna in cima
-            v.setScrollPosition(R.id.lista, 0)
+            // l'elenco parte dal lunedì della settimana toccata; se c'è oggi, si apre già sul primo evento non finito
+            val elenco = try { Dati.eventi(ctx, inizioElenco(ctx, id), 31, escludiPassati = false) } catch (e: Exception) { emptyList() }
+            val adesso = System.currentTimeMillis()
+            val primoFuturo = elenco.indexOfFirst { it.fine > adesso }
+            v.setScrollPosition(R.id.lista, if (primoFuturo > 0) primoFuturo else 0)
             v.setPendingIntentTemplate(R.id.lista, PendingIntent.getActivity(ctx, 3,
                 Intent(ctx, ApriEvento::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
