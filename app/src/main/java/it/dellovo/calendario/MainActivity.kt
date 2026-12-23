@@ -36,8 +36,13 @@ class MainActivity : Activity() {
             // il widget resta sulla Home anche se si esce senza salvare
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         }
-        Raccolta.programma(this)
+        try { Raccolta.programma(this) } catch (e: Throwable) { erroreRaccolta = "programma: " + traccia(e) }
         disegna()
+    }
+
+    private var erroreRaccolta: String? = null
+    private fun traccia(e: Throwable): String {
+        val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw)); return sw.toString().take(3000)
     }
 
     override fun onResume() {
@@ -117,7 +122,17 @@ class MainActivity : Activity() {
             righe += Triple(c, box, nome)
         }
 
-        sezioneRaccolta(col)
+        try { sezioneRaccolta(col) } catch (e: Throwable) { erroreRaccolta = (erroreRaccolta ?: "") + "\nsezione: " + traccia(e) }
+        erroreRaccolta?.let { err ->
+            col.addView(testo("⚠️ Errore della raccolta (l'app non si è chiusa). Copialo e mandalo a Claude:", 14f, true))
+            col.addView(TextView(this).apply { text = err; textSize = 11f; setTextIsSelectable(true) })
+            col.addView(Button(this).apply { text = "Copia errore"; setOnClickListener {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("errore", err))
+                Toast.makeText(this@MainActivity, "Copiato", Toast.LENGTH_SHORT).show() } })
+            col.addView(Button(this).apply { text = "Spegni la raccolta"; setOnClickListener {
+                Raccolta.setAttiva(this@MainActivity, false); erroreRaccolta = null; disegna() } })
+        }
 
         col.addView(testo("Quanti giorni mostrare", 16f, true))
         val opzioni = listOf(7, 14, 30, 60)
@@ -168,7 +183,7 @@ class MainActivity : Activity() {
                     requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 2)
                 } else if (v) sincronizzaRaccolta()
                 else { Thread { Raccolta.eliminaTutto(this@MainActivity); runOnUiThread { CalendarioWidget.aggiornaTutti(this@MainActivity) } }.start() }
-                Raccolta.programma(this@MainActivity)
+                try { Raccolta.programma(this@MainActivity) } catch (e: Throwable) { erroreRaccolta = "programma: " + traccia(e) }
                 disegna()
             }
         })
