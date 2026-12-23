@@ -51,6 +51,8 @@ object Raccolta {
     fun tipi(ctx: Context): Set<String> = p(ctx).getStringSet("tipi", setOf("C", "P", "I")) ?: setOf("C", "P", "I")
     fun setTipi(ctx: Context, v: Set<String>) = p(ctx).edit().putStringSet("tipi", v).apply()
     fun esito(ctx: Context) = p(ctx).getString("esito", "") ?: ""
+    /** Orari del Centro di Raccolta di Massa Finalese (righe di testo), salvati all'ultimo aggiornamento. */
+    fun centro(ctx: Context) = p(ctx).getString("centro", "") ?: ""
     private fun setEsito(ctx: Context, s: String) = p(ctx).edit().putString("esito", s).apply()
 
     fun permesso(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
@@ -100,12 +102,19 @@ object Raccolta {
         calendari(ctx).values.forEach { eliminaCalendario(ctx, it) }
     }
 
-    private fun scaricaDate(): Map<String, List<String>> {
+    private fun scaricaDate(ctx: Context): Map<String, List<String>> {
         val c = URL(FONTE).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000; c.readTimeout = 30_000
         c.setRequestProperty("Cache-Control", "no-cache")
         if (c.responseCode != 200) throw IllegalStateException("risposta ${c.responseCode}")
-        val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("anni")
+        val tutto = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        tutto.optJSONObject("centro")?.let { cr ->
+            val orari = cr.optJSONArray("orari")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+            val testo = (listOf("📍 " + cr.optString("indirizzo")) + orari + listOfNotNull(cr.optString("nota").takeIf { it.isNotBlank() }))
+                .joinToString("\n")
+            p(ctx).edit().putString("centro", testo).apply()
+        }
+        val j = tutto.getJSONObject("anni")
         val out = mutableMapOf<String, List<String>>()
         for (anno in j.keys()) {
             val a = j.getJSONObject(anno)
@@ -131,7 +140,7 @@ object Raccolta {
     fun sincronizza(ctx: Context): String {
         if (!attiva(ctx)) return "spenta"
         if (!permesso(ctx)) return "manca il permesso del calendario".also { setEsito(ctx, it) }
-        val date = try { scaricaDate() } catch (e: Exception) {
+        val date = try { scaricaDate(ctx) } catch (e: Exception) {
             Log.w(TAG, e)
             return "date non scaricate (${e.message ?: "rete"}): restano quelle di prima".also { setEsito(ctx, ora() + " · " + it) }
         }

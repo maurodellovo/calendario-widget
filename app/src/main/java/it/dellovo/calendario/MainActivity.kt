@@ -203,6 +203,10 @@ class MainActivity : Activity() {
             riga.addView(TextView(this).apply { text = "${t.emoji} ${t.nome}" + if (t.codice == "VL") " (solo se hai il bidone)" else ""; textSize = 15f })
             col.addView(riga)
         }
+        Raccolta.centro(this).takeIf { it.isNotBlank() }?.let { c ->
+            col.addView(testo("♻️ Centro di Raccolta di Massa Finalese", 15f, true))
+            col.addView(testo(c, 14f).apply { setPadding(dp(24), 0, 0, dp(6)) })
+        }
         col.addView(Button(this).apply { text = "Aggiorna la raccolta ora"; setOnClickListener { sincronizzaRaccolta() } })
         Raccolta.esito(this).takeIf { it.isNotEmpty() }?.let { col.addView(testo("Ultimo: $it", 13f).apply { alpha = 0.8f }) }
         col.addView(testo("I calendari compaiono anche in Google Calendar (solo su questo telefono) e nell'elenco qui sopra, " +
