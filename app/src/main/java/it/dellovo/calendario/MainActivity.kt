@@ -60,6 +60,17 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(24), dp(20), dp(24))
         }
         col.addView(testo("Calendario con legenda", 22f, true))
+        App.ultimoErrore(this)?.let { err ->
+            col.addView(testo("⚠️ L'app si è chiusa per un errore. Copialo e mandalo a Claude:", 14f, true))
+            col.addView(TextView(this).apply { text = err; textSize = 11f; setTextIsSelectable(true); setPadding(0, dp(4), 0, dp(4)) })
+            val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            bar.addView(Button(this).apply { text = "Copia errore"; setOnClickListener {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("errore", err))
+                Toast.makeText(this@MainActivity, "Copiato", Toast.LENGTH_SHORT).show() } })
+            bar.addView(Button(this).apply { text = "Cancella"; setOnClickListener { App.cancellaErrore(this@MainActivity); disegna() } })
+            col.addView(bar)
+        }
 
         if (!Dati.permesso(this)) {
             col.addView(testo("Per mostrare i tuoi eventi il widget deve poter leggere i calendari del telefono. " +
