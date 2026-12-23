@@ -36,6 +36,7 @@ class MainActivity : Activity() {
             // il widget resta sulla Home anche se si esce senza salvare
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
         }
+        Raccolta.programma(this)
         disegna()
     }
 
@@ -62,7 +63,7 @@ class MainActivity : Activity() {
 
         if (!Dati.permesso(this)) {
             col.addView(testo("Per mostrare i tuoi eventi il widget deve poter leggere i calendari del telefono. " +
-                    "I dati restano sul telefono: l'app non usa Internet."))
+                    "I dati restano sul telefono."))
             col.addView(Button(this).apply {
                 text = "Consenti accesso al calendario"
                 setOnClickListener { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1) }
@@ -105,6 +106,8 @@ class MainActivity : Activity() {
             righe += Triple(c, box, nome)
         }
 
+        sezioneRaccolta(col)
+
         col.addView(testo("Quanti giorni mostrare", 16f, true))
         val opzioni = listOf(7, 14, 30, 60)
         val gruppo = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
@@ -140,8 +143,64 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(col) })
     }
 
+    /** Raccolta differenziata: calendari locali (uno per tipo) con l'evento la sera prima e l'avviso. */
+    private fun sezioneRaccolta(col: LinearLayout) {
+        col.addView(testo("🗑️ Raccolta differenziata", 16f, true))
+        col.addView(testo("Geovest, Massa Finalese (zona 4). Crea sul telefono un calendario per ogni tipo, ognuno col suo " +
+                "colore: l'evento è la sera prima alle 18:10 con un avviso 10 minuti prima. Si aggiorna da solo ogni giorno.", 13f))
+        val attiva = Raccolta.attiva(this)
+        col.addView(CheckBox(this).apply {
+            text = "Mostra la raccolta nel calendario"; isChecked = attiva
+            setOnCheckedChangeListener { _, v ->
+                Raccolta.setAttiva(this@MainActivity, v)
+                if (v && !Raccolta.permesso(this@MainActivity)) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 2)
+                } else if (v) sincronizzaRaccolta()
+                else { Thread { Raccolta.eliminaTutto(this@MainActivity); runOnUiThread { CalendarioWidget.aggiornaTutti(this@MainActivity) } }.start() }
+                Raccolta.programma(this@MainActivity)
+                disegna()
+            }
+        })
+        if (!attiva) return
+        val scelti = Raccolta.tipi(this).toMutableSet()
+        for (t in Raccolta.TIPI) {
+            val riga = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(24), 0, 0, 0) }
+            riga.addView(CheckBox(this).apply {
+                isChecked = t.codice in scelti
+                setOnCheckedChangeListener { _, v -> if (v) scelti += t.codice else scelti -= t.codice; Raccolta.setTipi(this@MainActivity, scelti.toSet()) }
+            })
+            riga.addView(View(this).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(t.colore) }
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
+            })
+            riga.addView(TextView(this).apply { text = "${t.emoji} ${t.nome}" + if (t.codice == "VL") " (solo se hai il bidone)" else ""; textSize = 15f })
+            col.addView(riga)
+        }
+        col.addView(Button(this).apply { text = "Aggiorna la raccolta ora"; setOnClickListener { sincronizzaRaccolta() } })
+        Raccolta.esito(this).takeIf { it.isNotEmpty() }?.let { col.addView(testo("Ultimo: $it", 13f).apply { alpha = 0.8f }) }
+        col.addView(testo("I calendari compaiono anche in Google Calendar (solo su questo telefono) e nell'elenco qui sopra, " +
+                "se vuoi metterli nella legenda del widget.", 12f).apply { alpha = 0.7f })
+    }
+
+    private fun sincronizzaRaccolta() {
+        Toast.makeText(this, "Aggiorno la raccolta…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val esito = try { Raccolta.sincronizza(this) } catch (e: Exception) { "errore: ${e.message}" }
+            runOnUiThread {
+                Toast.makeText(this, "Raccolta $esito", Toast.LENGTH_LONG).show()
+                CalendarioWidget.aggiornaTutti(this)
+                disegna()
+            }
+        }.start()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            if (Raccolta.permesso(this)) sincronizzaRaccolta()
+            else { Raccolta.setAttiva(this, false); Toast.makeText(this, "Senza permesso non posso scrivere la raccolta nel calendario", Toast.LENGTH_LONG).show(); disegna() }
+            return
+        }
         if (Dati.permesso(this)) {
             CalendarioWidget.aggiornaTutti(this)
             disegna()
