@@ -22,9 +22,12 @@ class CalendarioWidget : AppWidgetProvider() {
         const val AZIONE_AGGIORNA = "it.dellovo.calendario.AGGIORNA"
         const val EXTRA_CAL = "cal"
 
-        val CHIP = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5)
-        val PALLINO = intArrayOf(R.id.pallino0, R.id.pallino1, R.id.pallino2, R.id.pallino3, R.id.pallino4, R.id.pallino5)
-        val NOME = intArrayOf(R.id.nome0, R.id.nome1, R.id.nome2, R.id.nome3, R.id.nome4, R.id.nome5)
+        val CHIP = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5,
+            R.id.chip6, R.id.chip7, R.id.chip8, R.id.chip9, R.id.chip10, R.id.chip11)
+        val PALLINO = intArrayOf(R.id.pallino0, R.id.pallino1, R.id.pallino2, R.id.pallino3, R.id.pallino4, R.id.pallino5,
+            R.id.pallino6, R.id.pallino7, R.id.pallino8, R.id.pallino9, R.id.pallino10, R.id.pallino11)
+        val NOME = intArrayOf(R.id.nome0, R.id.nome1, R.id.nome2, R.id.nome3, R.id.nome4, R.id.nome5,
+            R.id.nome6, R.id.nome7, R.id.nome8, R.id.nome9, R.id.nome10, R.id.nome11)
 
         /** Ridisegna tutti i widget: legenda subito, elenco eventi ricaricato. */
         fun aggiornaTutti(ctx: Context) {
@@ -55,7 +58,7 @@ class CalendarioWidget : AppWidgetProvider() {
                 PendingIntent.getActivity(ctx, 4, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
 
-        /** Riempie la riga della legenda (id chip0..5) di un widget; il tocco spegne/accende il calendario. */
+        /** Riempie la legenda (chip0..5 sulla prima riga, chip6..11 sulla seconda); il tocco spegne/accende il calendario. */
         fun riempiLegenda(ctx: Context, v: RemoteViews): List<Cal> {
         val prefs = Prefs(ctx)
         val legenda = Dati.legenda(ctx)
@@ -74,10 +77,11 @@ class CalendarioWidget : AppWidgetProvider() {
                 .putExtra(EXTRA_CAL, cal.id)
                 .setData(Uri.parse("cal://${cal.id}"))   // rende unico il PendingIntent
             v.setOnClickPendingIntent(CHIP[i],
-                PendingIntent.getBroadcast(ctx, cal.id.toInt(), inverti,
+                PendingIntent.getBroadcast(ctx, (cal.id and 0x7FFFFFFF).toInt(), inverti,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         v.setViewVisibility(R.id.legenda, if (legenda.isEmpty()) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.legenda2, if (legenda.size > 6) View.VISIBLE else View.GONE)
         return legenda
         }
 
@@ -146,8 +150,8 @@ class CalendarioWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             AZIONE_INVERTI -> {
-                val id = intent.getLongExtra(EXTRA_CAL, -1)
-                if (id >= 0) Prefs(ctx).inverti(id)
+                val id = intent.getLongExtra(EXTRA_CAL, Long.MIN_VALUE)
+                if (id >= 0 || id == Dati.RACCOLTA_ID) Prefs(ctx).inverti(id)
                 aggiornaTutti(ctx)
             }
             AZIONE_AGGIORNA,

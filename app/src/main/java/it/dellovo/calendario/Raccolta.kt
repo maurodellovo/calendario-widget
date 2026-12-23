@@ -30,7 +30,9 @@ import java.util.TimeZone
  */
 object Raccolta {
     const val FONTE = "https://maurodellovo.github.io/calcio-cinema/raccolta/date.json"
-    private const val ACCOUNT = "Raccolta differenziata"
+    const val ACCOUNT = "Raccolta differenziata"
+    /** Colore della voce unica "Differenziata" nella legenda. */
+    const val COLORE_VOCE = 0xFF43A047.toInt()
     private const val TAG = "Raccolta"
     private val ZONA = TimeZone.getTimeZone("Europe/Rome")
 

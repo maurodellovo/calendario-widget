@@ -119,7 +119,7 @@ object MeseComune {
             ?: opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
         val hDp = misura?.height?.toInt()
             ?: opz.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 420
-        val testaDp = 20 + 32 + (if (legenda.isEmpty()) 0 else 44) + 18
+        val testaDp = 20 + 32 + (if (legenda.isEmpty()) 0 else 44) + (if (legenda.size > 6) 38 else 0) + 18
         val grigliaWDp = (wDp - 20).coerceAtLeast(150)
         val grigliaHDp = if (pallini) 260 else (hDp - testaDp).coerceAtLeast(150)
         // limite di memoria delle immagini nei widget: non oltre ~1100 px di lato
@@ -140,7 +140,7 @@ object MeseComune {
         }
 
         val bmp = if (pallini)
-            Disegno.pallini(bw, bh, scala, primo, istanze, legenda.map { it.id }, scelta)
+            Disegno.pallini(bw, bh, scala, primo, istanze, Dati.espandi(ctx, legenda.map { it.id }), scelta)
         else
             Disegno.mese(bw, bh, scala, primo, istanze)
         v.setImageViewBitmap(R.id.griglia, bmp)

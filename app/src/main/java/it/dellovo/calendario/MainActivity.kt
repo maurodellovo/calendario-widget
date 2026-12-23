@@ -92,7 +92,7 @@ class MainActivity : Activity() {
                 "dai a ciascuno un nome corto. Sul widget tocca un nome per spegnere o riaccendere quel calendario."))
 
         val legenda = Dati.legenda(this).map { it.id }
-        for (c in Dati.calendari(this)) {
+        for (c in Dati.calendariScelta(this)) {
             val riga = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -114,7 +114,8 @@ class MainActivity : Activity() {
             }
             info.addView(nome)
             info.addView(TextView(this).apply {
-                text = "${c.nome} · ${c.account}" + if (c.visibile) "" else " · nascosto in Calendar"
+                text = if (c.id == Dati.RACCOLTA_ID) "🗑️ Carta, plastica, indifferenziato e verde insieme"
+                    else "${c.nome} · ${c.account}" + if (c.visibile) "" else " · nascosto in Calendar"
                 textSize = 12f; alpha = 0.7f
             })
             riga.addView(box); riga.addView(pallino); riga.addView(info)

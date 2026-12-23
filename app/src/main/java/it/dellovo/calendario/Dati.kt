@@ -72,7 +72,9 @@ class Prefs(ctx: Context) {
 }
 
 object Dati {
-    const val MAX_LEGENDA = 6
+    const val MAX_LEGENDA = 12
+    /** Voce unica della legenda che accende/spegne insieme tutti i calendari della raccolta differenziata. */
+    const val RACCOLTA_ID = -100L
 
     fun permesso(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -100,13 +102,29 @@ object Dati {
         return out
     }
 
+    /** Id dei calendari della raccolta differenziata (creati dall'app). */
+    fun idRaccolta(ctx: Context): List<Long> = calendari(ctx).filter { it.account == Raccolta.ACCOUNT }.map { it.id }
+
+    /** Calendari tra cui scegliere la legenda: quelli della raccolta sono riuniti nella voce "Differenziata". */
+    fun calendariScelta(ctx: Context): List<Cal> {
+        val tutti = calendari(ctx)
+        val altri = tutti.filter { it.account != Raccolta.ACCOUNT }
+        return if (tutti.any { it.account == Raccolta.ACCOUNT })
+            listOf(Cal(RACCOLTA_ID, "Differenziata", "4 calendari della raccolta", Raccolta.COLORE_VOCE, true)) + altri
+        else altri
+    }
+
     /** La legenda salvata; se vuota, i calendari visibili (al massimo MAX_LEGENDA). */
     fun legenda(ctx: Context): List<Cal> {
-        val tutti = calendari(ctx)
+        val tutti = calendariScelta(ctx)
         val scelti = Prefs(ctx).legenda
-        if (scelti.isEmpty() && !Prefs(ctx).configurato) return tutti.filter { it.visibile }.take(MAX_LEGENDA)
+        if (scelti.isEmpty() && !Prefs(ctx).configurato) return tutti.filter { it.visibile && it.id != RACCOLTA_ID }.take(MAX_LEGENDA)
         return scelti.mapNotNull { id -> tutti.firstOrNull { it.id == id } }
     }
+
+    /** Sostituisce la voce "Differenziata" con i calendari veri della raccolta. */
+    fun espandi(ctx: Context, ids: List<Long>): List<Long> =
+        if (RACCOLTA_ID in ids) ids.flatMap { if (it == RACCOLTA_ID) idRaccolta(ctx) else listOf(it) } else ids
 
     fun mezzanotte(t: Long): Long = Calendar.getInstance().apply {
         timeInMillis = t
@@ -126,7 +144,7 @@ object Dati {
     fun istanze(ctx: Context, da: Long, a: Long): List<Istanza> {
         if (!permesso(ctx)) return emptyList()
         val prefs = Prefs(ctx)
-        val accesi = legenda(ctx).map { it.id }.filter { it !in prefs.spenti }
+        val accesi = espandi(ctx, legenda(ctx).map { it.id }.filter { it !in prefs.spenti })
         if (accesi.isEmpty()) return emptyList()
 
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
